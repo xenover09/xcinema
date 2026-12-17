@@ -8,9 +8,15 @@ a watch/backlink URL that plays directly inside the site when you press
 **Play**. The panel is not linked anywhere on the public site; it opens
 only via the `/#admin` URL and asks for your admin password.
 
-Built with React 18 + TypeScript + Vite + Tailwind CSS. No backend needed:
-the catalog and My List persist in the browser's `localStorage`, so it runs
-on any static host (Netlify, GitHub Pages, Vercel…).
+Built with React 18 + TypeScript + Vite + Tailwind CSS. It runs in two
+modes, with the exact same design and features:
+
+- **Local mode (default):** no backend; the catalog and admin password live
+  in the browser's `localStorage`. Runs on any static host.
+- **Backend mode (recommended):** a free Supabase backend holds the catalog
+  and one real admin email + password login, so the same movies show for
+  every visitor and the admin password works in every browser. See
+  "Backend setup (Supabase)" below.
 
 The seed catalog contains 42 public-domain / open-license classics
 (Night of the Living Dead, Metropolis, Nosferatu, His Girl Friday, Detour, …) streaming from the
@@ -55,6 +61,49 @@ npm run preview
 The same `dist/` folder also works on GitHub Pages, Vercel, Cloudflare
 Pages, or any static file host.
 
+## Backend setup (Supabase) — ek hi admin ID, har browser mein
+
+Bina backend ke admin password aur movies sirf usi browser mein rehte hain
+jahan set kiye thay (incognito ya doosre browser mein nahi chalte). Free
+Supabase backend lagane se **ek hi admin email + password** har browser mein
+chalega, aur jo movies tum admin se add karo ge wo **sab visitors** ko
+dikhengi. Design aur features bilkul waisay hi rahenge. Paisa nahi lagega.
+
+Steps (sirf ek dafa):
+
+1. [supabase.com](https://supabase.com) par free account banao aur **New
+   project** banao (koi bhi naam, masalan `xcinema`; database password jo
+   set karo wo sambhal kar rakho).
+2. Project khul jaye to left menu mein **SQL Editor** kholo. Is repo ki
+   file **`supabase-setup.sql`** ka sara text copy karo, us mein
+   `YOUR_ADMIN_EMAIL` ko apni admin email se badlo (Find & Replace →
+   Replace All), phir SQL Editor mein paste karke **Run** dabao. Is se
+   movies table, security rules, poster storage aur 42 seed movies ban
+   jayengi.
+3. **Authentication → Users → Add user**: wahi admin email aur apna
+   password lagao, **Auto Confirm User** ON rakho. Ye tumhari ek hi admin
+   ID hai — yehi email/password har browser mein chalega.
+4. **Authentication → Sign In / Providers → Email**: "Allow new users to
+   sign up" **OFF** kar do, taake koi aur account na bana sake.
+5. **Project Settings → API** se do cheezein copy karo: **Project URL** aur
+   **anon public** key.
+6. Netlify mein apni site kholo: **Site configuration → Environment
+   variables** mein ye do variables add karo:
+   - `VITE_SUPABASE_URL` = Project URL
+   - `VITE_SUPABASE_ANON_KEY` = anon public key
+7. Netlify mein **Deploys → Trigger deploy → Deploy site** karke dobara
+   deploy karo. Ab `/#admin` par email + password se login hoga, aur
+   catalog sab ke liye ek jaisa hoga.
+
+⚠️ **service_role key kabhi kisi ko mat do aur website mein mat lagao** —
+wo master key hai. Website mein sirf anon public key lagti hai; security
+rules (RLS) ki wajah se us se sirf movies parhi ja sakti hain, badli sirf
+tumhari admin email se ja sakti hain.
+
+Agar ye variables na lagao to website purane local mode mein chalti rahegi —
+kuch kharab nahi hoga.
+
+
 ## Admin panel & backlinks
 
 The admin panel is hidden from visitors — there is no Admin button on the
@@ -68,9 +117,10 @@ site. Open it by adding `/#admin` to the site URL, e.g.
   password unlocks the panel for that browser tab session; closing the tab
   locks it again. Inside the panel you can **Lock** it immediately or
   **Change password** (current + new).
-- Note: because there is no backend, the password is set per browser. Set
-  it the first time you open `/#admin` in your own browser, and don't share
-  the `/#admin` link.
+- Note: in local mode the password is set per browser. Set it the first
+  time you open `/#admin` in your own browser, and don't share the
+  `/#admin` link. In backend mode (see above) `/#admin` asks for your
+  admin email + password instead, and the same login works everywhere.
 
 - **Featured Movies panel:** a separate section at the top of the admin
   panel lists the movies currently featured in the big home-page banner.
@@ -127,6 +177,8 @@ src/
   types.ts                 Movie type
   data/seedMovies.ts       Seed catalog (42 public-domain classics)
   lib/storage.ts           localStorage load/save/reset helpers
+  lib/supabase.ts          Optional backend config (env vars)
+  lib/backend.ts           Supabase catalog/auth/storage data layer
   lib/player.ts            Watch/backlink URL -> playable source conversion
   components/
     Navbar.tsx             Logo, nav links, search

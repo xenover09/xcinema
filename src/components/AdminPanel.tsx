@@ -3,12 +3,14 @@ import type { Movie } from '../types';
 import { isValidHttpUrl } from '../lib/player';
 import { newMovieId } from '../lib/storage';
 import { compressImageFile, dataUrlSizeKb } from '../lib/imageUpload';
+import { backendConfigured } from '../lib/supabase';
+import { uploadImageDataUrl } from '../lib/backend';
 
 interface AdminPanelProps {
   movies: Movie[];
-  /** Returns false when saving failed (browser storage full). */
-  onChange: (movies: Movie[]) => boolean;
-  onReset: () => void;
+  /** Returns an error message when saving failed, null when saved. */
+  onChange: (movies: Movie[]) => Promise<string | null>;
+  onReset: () => Promise<string | null>;
   onBackToSite: () => void;
   onLock: () => void;
   onChangePassword: (current: string, next: string) => Promise<string | null>;
@@ -43,8 +45,6 @@ const emptyForm: FormState = {
 const inputClass =
   'w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white placeholder-neutral-500 outline-none focus:border-parrot-500';
 const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-neutral-400';
-const STORAGE_FULL_ERROR =
-  'Browser storage is full, so this could not be saved. Remove some uploaded pictures or movies, then try again.';
 
 function isUsableImageValue(value: string): boolean {
   const v = value.trim();
@@ -139,7 +139,11 @@ function ImageUploadField({
           </div>
           <p className="mt-2 text-xs text-neutral-500">
             {hint}
-            {isUpload ? ` Uploaded picture stored in this browser (~${dataUrlSizeKb(value)} KB).` : ''}
+            {isUpload
+              ? backendConfigured
+                ? ` Picture will upload to the server when you save (~${dataUrlSizeKb(value)} KB).`
+                : ` Uploaded picture stored in this browser (~${dataUrlSizeKb(value)} KB).`
+              : ''}
           </p>
           <details className="mt-2">
             <summary className="cursor-pointer text-xs font-semibold text-neutral-400 hover:text-white">
@@ -180,10 +184,11 @@ export default function AdminPanel({
   const [confirmPassword, setConfirmPassword] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
 
-  const applyChange = (next: Movie[], successMessage: string): boolean => {
-    if (!onChange(next)) {
+  const applyChange = async (next: Movie[], successMessage: string): Promise<boolean> => {
+    const problem = await onChange(next);
+    if (problem) {
       setNotice(null);
-      setError(STORAGE_FULL_ERROR);
+      setError(problem);
       return false;
     }
     setError(null);
@@ -269,7 +274,7 @@ export default function AdminPanel({
   };
 
   const toggleFeatured = (movie: Movie, featured: boolean) => {
-    applyChange(
+    void applyChange(
       movies.map((m) => (m.id === movie.id ? { ...m, featured } : m)),
       featured
         ? `"${movie.title}" is now featured on the home banner.`
@@ -287,7 +292,9 @@ export default function AdminPanel({
     toggleFeatured(movie, true);
   };
 
-  const submit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const title = form.title.trim();
     const watchUrl = form.watchUrl.trim();
@@ -306,6 +313,27 @@ export default function AdminPanel({
     if (Number.isNaN(rating) || rating < 0 || rating > 10)
       return setError('Rating must be a number between 0 and 10.');
 
+    // Backend mode: uploaded pictures go to Supabase Storage and the saved
+    // value is their public URL. Local mode keeps the data URL, as before.
+    let posterUrl = form.posterUrl.trim();
+    let backdropUrl = form.backdropUrl.trim();
+    setSaving(true);
+    try {
+      if (backendConfigured && posterUrl.startsWith('data:')) {
+        posterUrl = await uploadImageDataUrl(posterUrl, 'poster');
+      }
+      if (backendConfigured && backdropUrl.startsWith('data:')) {
+        backdropUrl = await uploadImageDataUrl(backdropUrl, 'backdrop');
+      }
+    } catch (err) {
+      setSaving(false);
+      setError(
+        `Picture upload failed: ${err instanceof Error ? err.message : 'unknown error'}. ` +
+          'Check you are logged in as the admin and try again.',
+      );
+      return;
+    }
+
     const movie: Movie = {
       id: editingId ?? newMovieId(),
       title,
@@ -314,8 +342,8 @@ export default function AdminPanel({
       rating,
       duration: form.duration.trim() || '—',
       description: form.description.trim(),
-      posterUrl: form.posterUrl.trim(),
-      backdropUrl: form.backdropUrl.trim(),
+      posterUrl,
+      backdropUrl,
       watchUrl,
       featured: form.featured,
     };
@@ -323,31 +351,37 @@ export default function AdminPanel({
     const next = editingId
       ? movies.map((m) => (m.id === editingId ? movie : m))
       : [movie, ...movies];
-    if (
-      applyChange(
-        next,
-        editingId
-          ? `"${title}" updated. It is live on the front end now.`
-          : `"${title}" added. It is live on the front end now.`,
-      )
-    ) {
+    const saved = await applyChange(
+      next,
+      editingId
+        ? `"${title}" updated. It is live on the front end now.`
+        : `"${title}" added. It is live on the front end now.`,
+    );
+    setSaving(false);
+    if (saved) {
       setEditingId(null);
       setForm(emptyForm);
     }
   };
 
-  const remove = (movie: Movie) => {
+  const remove = async (movie: Movie) => {
     if (!window.confirm(`Delete "${movie.title}" from the catalog?`)) return;
-    if (applyChange(movies.filter((m) => m.id !== movie.id), `"${movie.title}" deleted.`)) {
+    if (await applyChange(movies.filter((m) => m.id !== movie.id), `"${movie.title}" deleted.`)) {
       if (editingId === movie.id) cancelEdit();
     }
   };
 
-  const reset = () => {
+  const reset = async () => {
     if (!window.confirm('Reset the catalog to the original seed movies? Your changes will be lost.'))
       return;
-    onReset();
+    const problem = await onReset();
+    if (problem) {
+      setNotice(null);
+      setError(problem);
+      return;
+    }
     cancelEdit();
+    setError(null);
     setNotice('Catalog reset to the seed movies.');
   };
 
@@ -487,7 +521,9 @@ export default function AdminPanel({
         Upload a poster picture and a background thumbnail for each movie, and paste its
         watch / backlink URL — YouTube, Vimeo, a direct .mp4/.webm file, or any embeddable
         watch page. Pressing Play on the front end opens that link in the in-site player.
-        Changes save in this browser (localStorage) and appear immediately.
+        {backendConfigured
+          ? 'Changes save to the server and appear for every visitor immediately.'
+          : 'Changes save in this browser (localStorage) and appear immediately.'}
       </p>
 
       {error && (
@@ -657,8 +693,8 @@ export default function AdminPanel({
             placeholder="Short description shown on the banner and details popup" />
         </div>
         <div className="flex gap-3 sm:col-span-2 lg:col-span-3">
-          <button type="submit"
-            className="brand-gradient rounded px-6 py-2.5 font-black text-[#052e12] transition">
+          <button type="submit" disabled={saving}
+            className="brand-gradient rounded px-6 py-2.5 font-black text-[#052e12] transition disabled:opacity-60">
             {editingId ? 'Save changes' : 'Add movie'}
           </button>
           {editingId && (

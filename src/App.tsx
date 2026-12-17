@@ -7,6 +7,9 @@ import {
   saveCatalog,
   saveMyList,
 } from './lib/storage';
+import { backendConfigured } from './lib/supabase';
+import { fetchMovies, resetBackendCatalog, syncCatalog } from './lib/backend';
+import { seedMovies } from './data/seedMovies';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import MovieRow from './components/MovieRow';
@@ -21,7 +24,11 @@ const isAdminHash = () => window.location.hash === '#admin';
 
 export default function App() {
   const [view, setView] = useState<View>(() => (isAdminHash() ? 'admin' : 'home'));
-  const [movies, setMovies] = useState<Movie[]>(() => loadCatalog());
+  // Backend mode: catalog comes from Supabase (same for every visitor).
+  // Local mode: this browser's localStorage, exactly as before.
+  const [movies, setMovies] = useState<Movie[]>(() =>
+    backendConfigured ? [] : loadCatalog(),
+  );
   const [myList, setMyList] = useState<string[]>(() => loadMyList());
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState<string>('All');
@@ -29,8 +36,25 @@ export default function App() {
   const [details, setDetails] = useState<Movie | null>(null);
 
   useEffect(() => {
-    saveCatalog(movies);
+    if (!backendConfigured) saveCatalog(movies);
   }, [movies]);
+
+  // Load the shared catalog from the backend. If the backend cannot be
+  // reached, fall back to the local catalog so the site never breaks.
+  useEffect(() => {
+    if (!backendConfigured) return;
+    let cancelled = false;
+    fetchMovies()
+      .then((remote) => {
+        if (!cancelled) setMovies(remote);
+      })
+      .catch(() => {
+        if (!cancelled) setMovies(loadCatalog());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   useEffect(() => saveMyList(myList), [myList]);
 
   // The admin panel is hidden: it opens only via the #admin URL hash.
@@ -92,12 +116,42 @@ export default function App() {
       ? featuredList[featuredIndex % featuredList.length]
       : movies[0];
 
-  // Returns false when the catalog could not be saved (browser storage
-  // full, e.g. too many uploaded images) so the admin panel can warn.
-  const changeMovies = (next: Movie[]): boolean => {
-    const saved = saveCatalog(next);
-    if (saved) setMovies(next);
-    return saved;
+  // Returns an error message when the catalog could not be saved (browser
+  // storage full in local mode, server rejected the write in backend mode)
+  // so the admin panel can warn; null means saved.
+  const changeMovies = async (next: Movie[]): Promise<string | null> => {
+    if (backendConfigured) {
+      try {
+        await syncCatalog(movies, next);
+      } catch (err) {
+        return `Could not save to the server: ${
+          err instanceof Error ? err.message : 'unknown error'
+        }. Check you are logged in as the admin and try again.`;
+      }
+      setMovies(next);
+      return null;
+    }
+    if (!saveCatalog(next)) {
+      return 'Browser storage is full, so this could not be saved. Remove some uploaded pictures or movies, then try again.';
+    }
+    setMovies(next);
+    return null;
+  };
+
+  const resetMovies = async (): Promise<string | null> => {
+    if (backendConfigured) {
+      try {
+        await resetBackendCatalog(seedMovies);
+      } catch (err) {
+        return `Could not reset on the server: ${
+          err instanceof Error ? err.message : 'unknown error'
+        }.`;
+      }
+      setMovies(seedMovies);
+      return null;
+    }
+    setMovies(resetCatalog());
+    return null;
   };
   const trending = useMemo(
     () => [...movies].sort((a, b) => b.rating - a.rating).slice(0, 12),
@@ -143,7 +197,7 @@ export default function App() {
             <AdminPanel
               movies={movies}
               onChange={changeMovies}
-              onReset={() => setMovies(resetCatalog())}
+              onReset={resetMovies}
               onBackToSite={backToSite}
               onLock={lock}
               onChangePassword={changePassword}
