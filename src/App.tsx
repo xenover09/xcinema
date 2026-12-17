@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Movie, View } from './types';
 import {
   loadCatalog,
@@ -14,8 +14,9 @@ import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import MovieRow from './components/MovieRow';
 import MovieCard from './components/MovieCard';
-import PlayerModal from './components/PlayerModal';
-import DetailsModal from './components/DetailsModal';
+// Player/details modals load on first use, not in the initial bundle.
+const PlayerModal = lazy(() => import('./components/PlayerModal'));
+const DetailsModal = lazy(() => import('./components/DetailsModal'));
 // Admin code is split into its own chunk: normal visitors never download it.
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const AdminGate = lazy(() => import('./components/AdminGate'));
@@ -26,8 +27,11 @@ export default function App() {
   const [view, setView] = useState<View>(() => (isAdminHash() ? 'admin' : 'home'));
   // Backend mode: catalog comes from Supabase (same for every visitor).
   // Local mode: this browser's localStorage, exactly as before.
+  // Backend mode renders the seed catalog immediately (it is the same 42
+  // movies the server holds) and swaps in the server catalog when it
+  // arrives, so first paint never waits on the network.
   const [movies, setMovies] = useState<Movie[]>(() =>
-    backendConfigured ? [] : loadCatalog(),
+    backendConfigured ? seedMovies : loadCatalog(),
   );
   const [myList, setMyList] = useState<string[]>(() => loadMyList());
   const [search, setSearch] = useState('');
@@ -80,10 +84,10 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const toggleMyList = (movie: Movie) =>
+  const toggleMyList = useCallback((movie: Movie) =>
     setMyList((prev) =>
       prev.includes(movie.id) ? prev.filter((id) => id !== movie.id) : [...prev, movie.id],
-    );
+    ), []);
 
   const navigate = (next: View) => {
     if (next !== 'admin' && isAdminHash()) {
@@ -94,10 +98,10 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const play = (movie: Movie) => {
+  const play = useCallback((movie: Movie) => {
     setDetails(null);
     setPlaying(movie);
-  };
+  }, []);
 
   // Featured movies are chosen by the owner in the admin panel. If several
   // are featured, the hero banner rotates through them every 8 seconds.
@@ -180,11 +184,18 @@ export default function App() {
         ? movies
         : movies.filter((m) => m.genres.includes(genre));
 
-  const cardProps = {
-    onPlay: play,
-    onMoreInfo: setDetails,
-    onToggleMyList: toggleMyList,
-  };
+  const genreRows = useMemo(
+    () =>
+      genres
+        .map((g) => ({ genre: g, movies: movies.filter((m) => m.genres.includes(g)) }))
+        .filter((row) => row.movies.length >= 3),
+    [genres, movies],
+  );
+
+  const cardProps = useMemo(
+    () => ({ onPlay: play, onMoreInfo: setDetails, onToggleMyList: toggleMyList }),
+    [play, toggleMyList],
+  );
 
   return (
     <div className="min-h-screen bg-[#07130b] text-white">
@@ -238,17 +249,15 @@ export default function App() {
           )}
           <div className="relative z-10 -mt-16">
             <MovieRow title="Trending Now" movies={trending} myList={myList} {...cardProps} />
-            {genres
-              .filter((g) => movies.filter((m) => m.genres.includes(g)).length >= 3)
-              .map((g) => (
-                <MovieRow
-                  key={g}
-                  title={g}
-                  movies={movies.filter((m) => m.genres.includes(g))}
-                  myList={myList}
-                  {...cardProps}
-                />
-              ))}
+            {genreRows.map((row) => (
+              <MovieRow
+                key={row.genre}
+                title={row.genre}
+                movies={row.movies}
+                myList={myList}
+                {...cardProps}
+              />
+            ))}
           </div>
         </main>
       ) : (
@@ -293,6 +302,7 @@ export default function App() {
       </footer>
 
       {details && (
+        <Suspense fallback={null}>
         <DetailsModal
           movie={details}
           inMyList={myList.includes(details.id)}
@@ -300,8 +310,13 @@ export default function App() {
           onPlay={play}
           onToggleMyList={toggleMyList}
         />
+        </Suspense>
       )}
-      {playing && <PlayerModal movie={playing} onClose={() => setPlaying(null)} />}
+      {playing && (
+        <Suspense fallback={null}>
+          <PlayerModal movie={playing} onClose={() => setPlaying(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

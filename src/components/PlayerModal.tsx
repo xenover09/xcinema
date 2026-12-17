@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react';
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
 import type { Movie } from '../types';
 import { toPlayerSource } from '../lib/player';
 
@@ -48,7 +48,11 @@ export default function PlayerModal({ movie, onClose }: PlayerModalProps) {
     };
 
     if (source.kind === 'hls') {
-      if (Hls.isSupported()) {
+      // hls.js is ~500 kB: load it only when an .m3u8 stream actually
+      // plays, never in the initial page bundle.
+      import('hls.js').then(({ default: Hls }) => {
+        if (cancelled) return;
+        if (Hls.isSupported()) {
         hls = new Hls({
           enableWorker: true,
           debug: false,
@@ -87,16 +91,28 @@ export default function PlayerModal({ movie, onClose }: PlayerModalProps) {
           hls = null;
         });
 
-        hls.attachMedia(video);
-      } else if (
+          hls.attachMedia(video);
+        } else if (
         video.canPlayType('application/vnd.apple.mpegurl') ||
         video.canPlayType('application/x-mpegURL')
       ) {
-        video.src = source.src;
-        video.load();
-      } else {
-        handleError('This browser does not support HLS playback.');
-      }
+          video.src = source.src;
+          video.load();
+        } else {
+          handleError('This browser does not support HLS playback.');
+        }
+      }).catch(() => {
+        if (cancelled) return;
+        if (
+          video.canPlayType('application/vnd.apple.mpegurl') ||
+          video.canPlayType('application/x-mpegURL')
+        ) {
+          video.src = source.src;
+          video.load();
+        } else {
+          handleError('This browser does not support HLS playback.');
+        }
+      });
     } else {
       video.src = source.src;
       video.load();

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Movie } from '../types';
 import PosterImage from './PosterImage';
 
@@ -9,7 +10,7 @@ interface MovieCardProps {
   onToggleMyList: (movie: Movie) => void;
 }
 
-export default function MovieCard({
+function MovieCard({
   movie,
   inMyList,
   onPlay,
@@ -56,3 +57,7 @@ export default function MovieCard({
     </article>
   );
 }
+
+// Memoized: featured-banner rotation re-renders App every 8s and
+// must not re-render every tile/row.
+export default memo(MovieCard);

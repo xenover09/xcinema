@@ -27,7 +27,9 @@ export default function PosterImage({ movie, className = '', eager = false, show
       )}
       {!failed && movie.posterUrl && (
         <img
-          src={movie.posterUrl}
+          // Tiles are ~176-192px wide: a 300px poster is plenty and much
+          // lighter than the 500px version hero/details keep.
+          src={eager ? movie.posterUrl : movie.posterUrl.replace('width=500', 'width=300')}
           alt={`${movie.title} poster`}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"

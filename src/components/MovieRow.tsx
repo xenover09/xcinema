@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import type { Movie } from '../types';
 import MovieCard from './MovieCard';
 
@@ -11,7 +11,7 @@ interface MovieRowProps {
   onToggleMyList: (movie: Movie) => void;
 }
 
-export default function MovieRow({
+function MovieRow({
   title,
   movies,
   myList,
@@ -63,3 +63,7 @@ export default function MovieRow({
     </section>
   );
 }
+
+// Memoized: featured-banner rotation re-renders App every 8s and
+// must not re-render every tile/row.
+export default memo(MovieRow);
