@@ -49,6 +49,58 @@ const POSTERS: Record<string, string> = {
   penny_serenade: wikipediaPoster('Penny Serenade 1941 Poster.jpg'),
   'plan-9-from-outer-space': commonsPoster('Plan 9 from Outer Space, poster, gtfy.07034.jpg'),
 };
+
+/**
+ * Direct video files on the Internet Archive (verified HTTP 206,
+ * video/mp4, range requests supported). Playing the file directly in
+ * Xcinema's own player starts much faster than loading archive.org's
+ * embed page first. Mostly the light 512kb derivative; Detour keeps
+ * the embed URL because its only MP4 is a 2.4 GB 4K file.
+ */
+const DIRECT_FILES: Record<string, string> = {
+  "20000LeaguesUndertheSea": "https://archive.org/download/20000LeaguesUndertheSea/20000_Leagues_Under_the_Sea_512kb.mp4",
+  "AStarIsBorn1937FullHDMovie": "https://archive.org/download/AStarIsBorn1937FullHDMovie/A%20Star%20Is%20Born%20%281937%29%20Full%20HD%20Movie.mp4",
+  "BattleshipPotemkin": "https://archive.org/download/BattleshipPotemkin/Battleship_Potemkin_512kb.mp4",
+  "BeatTheDevil1953": "https://archive.org/download/BeatTheDevil1953/BeatTheDevil1954_512kb.mp4",
+  "CarnivalofSouls": "https://archive.org/download/CarnivalofSouls/CarnivalOfSouls_512kb.mp4",
+  "Cosmos_War_of_the_Planets": "https://archive.org/download/Cosmos_War_of_the_Planets/Cosmos_War_of_the_Planets_512kb.mp4",
+  "Cyrano_DeBergerac": "https://archive.org/download/Cyrano_DeBergerac/Cyrano_De_Bergerac_512kb.mp4",
+  "DOA1950": "https://archive.org/download/DOA1950/DOA%20%281950%29.mp4",
+  "DasKabinettdesDoktorCaligariTheCabinetofDrCaligari": "https://archive.org/download/DasKabinettdesDoktorCaligariTheCabinetofDrCaligari/The_Cabinet_of_Dr._Caligari_512kb.mp4",
+  "Horror_Express": "https://archive.org/download/Horror_Express/Horror_Express_512kb.mp4",
+  "Killers_from_space": "https://archive.org/download/Killers_from_space/Killers_from_space_512kb.mp4",
+  "Metropolis1927EnglishVersion": "https://archive.org/download/Metropolis1927EnglishVersion/Metropolis_1927_English_Version.mp4",
+  "Nosferatu1922": "https://archive.org/download/Nosferatu1922/Nosferatu.mp4",
+  "Quicksand_clear": "https://archive.org/download/Quicksand_clear/Quicksand.mp4",
+  "ScarletStreet": "https://archive.org/download/ScarletStreet/Scarlet_Street_512kb.mp4",
+  "Sita_Sings_the_Blues": "https://archive.org/download/Sita_Sings_the_Blues/Sita_Sings_the_Blues_small.mp4",
+  "TheFlyingDeuces": "https://archive.org/download/TheFlyingDeuces/The_Flying_Deuces_512kb.mp4",
+  "TheGeneral_201312": "https://archive.org/download/TheGeneral_201312/The-General-v2.mp4",
+  "TheLastManOnEarth_72": "https://archive.org/download/TheLastManOnEarth_72/the_last_man_on_earth.mp4",
+  "ThePhantomoftheOpera": "https://archive.org/download/ThePhantomoftheOpera/Phantom_of_the_Opera_512kb.mp4",
+  "VoyagetothePlanetofPrehistoricWomen": "https://archive.org/download/VoyagetothePlanetofPrehistoricWomen/VoyagetothePlanetofPrehistoricWomen_512kb.mp4",
+  "abraham_lincoln": "https://archive.org/download/abraham_lincoln/abraham_lincoln_512kb.mp4",
+  "charlie_chaplin_film_fest": "https://archive.org/download/charlie_chaplin_film_fest/charlie_chaplin_film_fest_512kb.mp4",
+  "dressed_to_kill": "https://archive.org/download/dressed_to_kill/dressed_to_kill_512kb.mp4",
+  "gullivers_travels1939": "https://archive.org/download/gullivers_travels1939/gullivers_travels1939_512kb.mp4",
+  "his_girl_friday": "https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4",
+  "house_on_haunted_hill_ipod": "https://archive.org/download/house_on_haunted_hill_ipod/house_on_haunted_hill_512kb.mp4",
+  "kansascityconfidencial": "https://archive.org/download/kansascityconfidencial/kansascityconfidencial_512kb.mp4",
+  "little_princess": "https://archive.org/download/little_princess/little_princess_512kb.mp4",
+  "lost_world": "https://archive.org/download/lost_world/lost_world_512kb.mp4",
+  "mclintok_widescreen": "https://archive.org/download/mclintok_widescreen/McLintock_512kb.mp4",
+  "meet_john_doe": "https://archive.org/download/meet_john_doe/meet_john_doe_512kb.mp4",
+  "my_favorite_brunette": "https://archive.org/download/my_favorite_brunette/my_favorite_brunette_512kb.mp4",
+  "night_of_the_living_dead_dvd": "https://archive.org/download/night_of_the_living_dead_dvd/Night.mp4",
+  "penny_serenade": "https://archive.org/download/penny_serenade/penny_serenade_512kb.mp4",
+  "plan-9-from-outer-space": "https://archive.org/download/plan-9-from-outer-space/plan-9-from-outer-space.mp4",
+  "steamboat_bill_ipod": "https://archive.org/download/steamboat_bill_ipod/steamboat_bill_512kb.mp4",
+  "suddenly": "https://archive.org/download/suddenly/suddenly_512kb.mp4",
+  "superman_1941": "https://archive.org/download/superman_1941/superman_1941_512kb.mp4",
+  "the_brain_that_wouldnt_die": "https://archive.org/download/the_brain_that_wouldnt_die/the_brain_that_wouldnt_die_512kb.mp4",
+  "the_stranger_1946": "https://archive.org/download/the_stranger_1946/the_stranger_1946.mp4",
+};
+
 function archive(
   id: string,
   title: string,
@@ -71,7 +123,7 @@ function archive(
     // Seed backdrop defaults to the poster artwork; the owner can upload a
     // separate background thumbnail per movie in the admin panel.
     backdropUrl: POSTERS[id] ?? '',
-    watchUrl: `https://archive.org/embed/${id}`,
+    watchUrl: DIRECT_FILES[id] ?? `https://archive.org/embed/${id}`,
     featured,
   };
 }

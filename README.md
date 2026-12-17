@@ -95,6 +95,15 @@ Steps (sirf ek dafa):
    deploy karo. Ab `/#admin` par email + password se login hoga, aur
    catalog sab ke liye ek jaisa hoga.
 
+> **Fast playback update:** seed movies ab archive.org ke embed page ki
+> jagah seedhi video file se chalti hain, is liye Play dabate hi movie
+> jaldi shuru hoti hai — ye sab visitors ke liye hai. Agar tumhara
+> database pehle se seed ho chuka hai to purani rows mein abhi bhi purane
+> embed links honge; unhein badalne ke liye
+> **`supabase-update-watch-urls.sql`** ka text ek dafa SQL Editor mein
+> paste karke Run kar do (jo links tum ne khud badle hain wo nahi
+> chheday jayenge).
+
 ⚠️ **service_role key kabhi kisi ko mat do aur website mein mat lagao** —
 wo master key hai. Website mein sirf anon public key lagti hai; security
 rules (RLS) ki wajah se us se sirf movies parhi ja sakti hain, badli sirf

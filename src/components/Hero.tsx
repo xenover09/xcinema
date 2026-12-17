@@ -1,5 +1,6 @@
 import type { Movie } from '../types';
 import PosterImage from './PosterImage';
+import { warmUpVideoHost } from '../lib/warmup';
 
 interface HeroProps {
   movie: Movie;
@@ -61,6 +62,9 @@ export default function Hero({ movie, inMyList, onPlay, onMoreInfo, onToggleMyLi
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button
+              onMouseEnter={() => warmUpVideoHost(movie.watchUrl)}
+              onFocus={() => warmUpVideoHost(movie.watchUrl)}
+              onTouchStart={() => warmUpVideoHost(movie.watchUrl)}
               onClick={() => onPlay(movie)}
               className="brand-gradient flex items-center gap-2 rounded-md px-8 py-3 text-base font-black text-[#052e12] shadow-xl shadow-parrot-600/30 transition hover:scale-[1.02]"
             >
@@ -85,6 +89,9 @@ export default function Hero({ movie, inMyList, onPlay, onMoreInfo, onToggleMyLi
         <div className="relative mx-auto hidden w-full max-w-[320px] sm:block lg:max-w-[340px]">
           <div aria-hidden className="absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-[#c1ff3d]/35 via-parrot-500/20 to-emerald-700/10 blur-2xl" />
           <button
+            onMouseEnter={() => warmUpVideoHost(movie.watchUrl)}
+            onFocus={() => warmUpVideoHost(movie.watchUrl)}
+            onTouchStart={() => warmUpVideoHost(movie.watchUrl)}
             onClick={() => onPlay(movie)}
             aria-label={`Play ${movie.title}`}
             className="group relative block w-full overflow-hidden rounded-2xl bg-neutral-900 shadow-2xl shadow-black/70 ring-1 ring-white/20 transition duration-300 hover:-translate-y-1 hover:ring-parrot-400/70"

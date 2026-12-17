@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { Movie } from '../types';
 import PosterImage from './PosterImage';
+import { warmUpVideoHost } from '../lib/warmup';
 
 interface MovieCardProps {
   movie: Movie;
@@ -18,7 +19,12 @@ function MovieCard({
   onToggleMyList,
 }: MovieCardProps) {
   return (
-    <article className="group relative w-44 shrink-0 overflow-hidden rounded-lg bg-neutral-900 ring-1 ring-white/5 transition duration-300 hover:z-10 hover:scale-[1.04] hover:shadow-2xl hover:shadow-black hover:ring-parrot-500/60 sm:w-48">
+    <article
+      onMouseEnter={() => warmUpVideoHost(movie.watchUrl)}
+      onFocus={() => warmUpVideoHost(movie.watchUrl)}
+      onTouchStart={() => warmUpVideoHost(movie.watchUrl)}
+      className="group relative w-44 shrink-0 overflow-hidden rounded-lg bg-neutral-900 ring-1 ring-white/5 transition duration-300 hover:z-10 hover:scale-[1.04] hover:shadow-2xl hover:shadow-black hover:ring-parrot-500/60 sm:w-48"
+    >
       <button onClick={() => onMoreInfo(movie)} className="relative block w-full text-left">
         {/* Compact 3:4 poster tile: real poster art, not too tall. */}
         <PosterImage movie={movie} className="relative aspect-[3/4] w-full" />

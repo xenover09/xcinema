@@ -56,6 +56,16 @@ export default function PlayerModal({ movie, onClose }: PlayerModalProps) {
         hls = new Hls({
           enableWorker: true,
           debug: false,
+          // Fast start for VOD: begin at a level the connection can
+          // sustain immediately, keep a modest buffer so playback
+          // starts sooner instead of filling a large one first.
+          startLevel: -1,
+          abrEwmaDefaultEstimate: 1_000_000,
+          maxBufferLength: 30,
+          backBufferLength: 30,
+          lowLatencyMode: false,
+          fragLoadingMaxRetry: 4,
+          manifestLoadingMaxRetry: 2,
         });
 
         hls.on(Hls.Events.MEDIA_ATTACHED, () => {
@@ -173,8 +183,16 @@ export default function PlayerModal({ movie, onClose }: PlayerModalProps) {
         <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black shadow-2xl ring-1 ring-parrot-500/30">
           {loading && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black">
-              <span className="h-10 w-10 animate-spin rounded-full border-4 border-neutral-700 border-t-parrot-500" />
-              <p className="text-sm text-neutral-300">
+              {(movie.backdropUrl || movie.posterUrl) && (
+                <img
+                  src={movie.backdropUrl || movie.posterUrl}
+                  alt=""
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-40"
+                />
+              )}
+              <span className="relative h-10 w-10 animate-spin rounded-full border-4 border-neutral-700 border-t-parrot-500" />
+              <p className="relative text-sm text-neutral-200">
                 Loading {movie.title}...
               </p>
             </div>
@@ -213,6 +231,7 @@ export default function PlayerModal({ movie, onClose }: PlayerModalProps) {
               autoPlay
               playsInline
               preload="auto"
+              poster={movie.backdropUrl || movie.posterUrl || undefined}
               className="h-full w-full"
             />
           )}
